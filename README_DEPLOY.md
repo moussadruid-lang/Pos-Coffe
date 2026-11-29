@@ -19,18 +19,21 @@
 
 ---
 
-## 2) النشر المجاني على Cloudflare Pages
+## 2) النشر المجاني على Cloudflare (Workers Static Assets / Pages)
 
-1. ارفع المشروع إلى مستودع GitHub / GitLab (أو عبر Wrangler CLI).
-2. من **Cloudflare Dashboard → Workers & Pages → Create → Pages**:
-   - **Framework preset**: `Vite`
+تم تهيئة المشروع بالاعتماد الرسمي الحديث من Cloudflare (`wrangler.jsonc` + `@cloudflare/vite-plugin`):
+
+1. ارفع المشروع إلى GitHub / GitLab أو انشر مباشرة من سطر الأوامر:
+   ```bash
+   npm run deploy
+   ```
+2. أو من **Cloudflare Dashboard → Workers & Pages → Create**:
    - **Build command**: `npm run build`
-   - **Build output directory**: `dist`
-3. أضف متغيرات البيئة في **Settings → Environment variables**:
+   - **Deploy command**: `npx wrangler deploy` *(أو `dist` عند استخدام Classic Pages مع `cloudflare/_redirects`)*
+3. أضف متغيرات البيئة في **Settings → Variables and Secrets** أثناء البناء (أو في `.env` محلياً قبل `npm run deploy`):
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_PUBLISHABLE_KEY` *(أو `VITE_SUPABASE_ANON_KEY`)*
-4. يتم دعم مسارات SPA تلقائياً (`/pos`, `/m/:slug`, `/kds-screen/:slug`, `/tv-pager/:slug`, إلخ) عبر الملف المنسوخ إلى المخرجات:
-   - `public/_redirects` → `dist/_redirects` (ونسخة مرجعية في `cloudflare/_redirects`).
+4. مسارات SPA (`/pos`, `/m/:slug`, `/kds-screen/:slug`, `/tv-pager/:slug`, إلخ) مُفعّلة تلقائياً عبر `"not_found_handling": "single-page-application"` داخل [wrangler.jsonc](file:///D:/Pos%20Coffe/wrangler.jsonc) (مع بقاء `cloudflare/_redirects` كنسخة مرجعية لوضع Classic Pages).
 
 ---
 
@@ -41,10 +44,10 @@
 1. انتقل لمجلد `cloudflare/`:
    ```bash
    cd cloudflare
-   npx wrangler secret put SUPABASE_URL
-   npx wrangler secret put SUPABASE_PUBLISHABLE_KEY
+   npx wrangler deploy -c wrangler.toml
+   npx wrangler secret put SUPABASE_URL -c wrangler.toml
+   npx wrangler secret put SUPABASE_PUBLISHABLE_KEY -c wrangler.toml
    # أو SUPABASE_ANON_KEY
-   npx wrangler deploy
    ```
 2. يقوم `cloudflare/keepalive-worker.js` حسب جدول `cloudflare/wrangler.toml` (`0 3 */4 * *`) بتنفيذ استعلام خفيف على `/rest/v1/plan_matrix?select=plan_id&limit=1` كل 4 أيام.
 
