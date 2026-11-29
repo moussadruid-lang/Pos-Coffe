@@ -8,9 +8,23 @@ export interface MinimalSupabaseCfg {
 
 const RUNTIME_CFG_KEY = 'nuzum_runtime_supabase_cfg_v1';
 
+function buildPublicRestHeaders(anonKey: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    apikey: anonKey,
+  };
+  if (!anonKey.startsWith('sb_publishable_')) {
+    headers.Authorization = `Bearer ${anonKey}`;
+  }
+  return headers;
+}
+
 export function readPublicSupabaseCfg(): MinimalSupabaseCfg | null {
   const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
-  const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
+  const envKey = (
+    (import.meta.env.VITE_SUPABASE_ANON_KEY ||
+      import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) as string | undefined
+  )?.trim() || '';
 
   let url = envUrl;
   let anonKey = envKey;
@@ -36,11 +50,7 @@ export async function fetchPublicMenuBundle(slug: string): Promise<PublicMenuBun
     try {
       const res = await fetch(`${cfg.url}/rest/v1/rpc/get_public_menu_bundle`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: cfg.anonKey,
-          Authorization: `Bearer ${cfg.anonKey}`,
-        },
+        headers: buildPublicRestHeaders(cfg.anonKey),
         body: JSON.stringify({ p_slug: slug }),
       });
       if (res.ok) {
@@ -145,11 +155,7 @@ export async function submitPublicQrOrderRest(params: {
   if (cfg && typeof navigator !== 'undefined' && navigator.onLine) {
     const res = await fetch(`${cfg.url}/rest/v1/rpc/submit_public_qr_order`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: cfg.anonKey,
-        Authorization: `Bearer ${cfg.anonKey}`,
-      },
+      headers: buildPublicRestHeaders(cfg.anonKey),
       body: JSON.stringify({
         p_client_event_id: clientEventId,
         p_tenant_slug: params.tenantSlug,
@@ -228,11 +234,7 @@ export async function submitPublicWaiterCallRest(params: {
   if (cfg && typeof navigator !== 'undefined' && navigator.onLine) {
     const res = await fetch(`${cfg.url}/rest/v1/rpc/submit_public_waiter_call`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: cfg.anonKey,
-        Authorization: `Bearer ${cfg.anonKey}`,
-      },
+      headers: buildPublicRestHeaders(cfg.anonKey),
       body: JSON.stringify({
         p_tenant_slug: params.tenantSlug,
         p_branch_id: params.branchId || null,
@@ -271,11 +273,7 @@ export async function submitPublicFeedbackRest(params: {
   if (cfg && typeof navigator !== 'undefined' && navigator.onLine) {
     await fetch(`${cfg.url}/rest/v1/feedbacks`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: cfg.anonKey,
-        Authorization: `Bearer ${cfg.anonKey}`,
-      },
+      headers: buildPublicRestHeaders(cfg.anonKey),
       body: JSON.stringify({
         tenant_id: params.tenantId,
         qr_order_id: params.qrOrderId,

@@ -4,18 +4,20 @@
  */
 export default {
   async scheduled(_event, env, _ctx) {
-    if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
-      console.warn('[KeepAlive] Missing SUPABASE_URL or SUPABASE_ANON_KEY');
+    const apiKey = env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY;
+    if (!env.SUPABASE_URL || !apiKey) {
+      console.warn('[KeepAlive] Missing SUPABASE_URL or SUPABASE_ANON_KEY/SUPABASE_PUBLISHABLE_KEY');
       return;
     }
 
     const endpoint = `${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/plan_matrix?select=plan_id&limit=1`;
+    const headers = { apikey: apiKey };
+    if (!apiKey.startsWith('sb_publishable_')) {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
     const res = await fetch(endpoint, {
       method: 'GET',
-      headers: {
-        apikey: env.SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
-      },
+      headers,
     });
 
     if (!res.ok) {
@@ -29,7 +31,7 @@ export default {
     return new Response(
       JSON.stringify({
         service: 'nuzum-pos-supabase-keepalive',
-        configured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
+        configured: Boolean(env.SUPABASE_URL && (env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY)),
         schedule: '0 3 */4 * *',
       }),
       { headers: { 'content-type': 'application/json; charset=utf-8' } }

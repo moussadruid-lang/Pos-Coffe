@@ -12,9 +12,9 @@
    (ينشئ الجداول، الفهارس، دوال RPC الذرية `process_pos_sale` و`process_credit_note` و`submit_public_qr_order` و`submit_public_waiter_call` و`get_public_menu_bundle`، سياسات RLS الخالية من Recursion، حاوية التخزين `tenant-assets`، وخطة التسعير `plan_matrix`).
 3. فعّل **Realtime** من Database → Replication للجداول التشغيلية:
    - `orders`, `kds_tickets`, `qr_pending_orders`, `waiter_calls`
-4. من **Project Settings → API** انسخ:
+4. من **Connect** أو **Project Settings → API** انسخ:
    - `Project URL` (`VITE_SUPABASE_URL`)
-   - `anon public key` (`VITE_SUPABASE_ANON_KEY`)
+   - `Publishable key` (`VITE_SUPABASE_PUBLISHABLE_KEY` — أو `VITE_SUPABASE_ANON_KEY` للمفاتيح القديمة)
 5. *(اختياري لدخول المالك/الفريق)*: أنشئ مستخدم Auth أول (أو فعّل تسجيل الدخول بالبريد/الربط الداخلي)، وفي حال ربط مالك المنصة العام أضف `{ "role": "super_admin" }` في `app_metadata`.
 
 ---
@@ -28,7 +28,7 @@
    - **Build output directory**: `dist`
 3. أضف متغيرات البيئة في **Settings → Environment variables**:
    - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
+   - `VITE_SUPABASE_PUBLISHABLE_KEY` *(أو `VITE_SUPABASE_ANON_KEY`)*
 4. يتم دعم مسارات SPA تلقائياً (`/pos`, `/m/:slug`, `/kds-screen/:slug`, `/tv-pager/:slug`, إلخ) عبر الملف المنسوخ إلى المخرجات:
    - `public/_redirects` → `dist/_redirects` (ونسخة مرجعية في `cloudflare/_redirects`).
 
@@ -42,7 +42,8 @@
    ```bash
    cd cloudflare
    npx wrangler secret put SUPABASE_URL
-   npx wrangler secret put SUPABASE_ANON_KEY
+   npx wrangler secret put SUPABASE_PUBLISHABLE_KEY
+   # أو SUPABASE_ANON_KEY
    npx wrangler deploy
    ```
 2. يقوم `cloudflare/keepalive-worker.js` حسب جدول `cloudflare/wrangler.toml` (`0 3 */4 * *`) بتنفيذ استعلام خفيف على `/rest/v1/plan_matrix?select=plan_id&limit=1` كل 4 أيام.

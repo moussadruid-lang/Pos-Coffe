@@ -711,14 +711,14 @@ export function CloudZatcaPage() {
 
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">
-                Anon Public Key (VITE_SUPABASE_ANON_KEY)
+                Publishable / Anon Key (VITE_SUPABASE_PUBLISHABLE_KEY)
               </label>
               <textarea
                 dir="ltr"
                 rows={3}
                 value={sbAnonKey}
                 onChange={(e) => setSbAnonKey(e.target.value)}
-                placeholder="eyJhbGciOiJIUzI1NiIs..."
+                placeholder="sb_publishable_... أو eyJhbGciOiJIUzI1NiIs..."
                 className="w-full p-2.5 bg-stoneBg border border-gray-200 rounded-xl text-[11px] font-mono"
               />
             </div>

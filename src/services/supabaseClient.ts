@@ -13,7 +13,10 @@ let cachedSignature = '';
 
 export function getRuntimeSupabaseConfig(): RuntimeSupabaseConfig {
   const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
-  const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
+  const envKey = (
+    (import.meta.env.VITE_SUPABASE_ANON_KEY ||
+      import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) as string | undefined
+  )?.trim() || '';
 
   try {
     const raw = localStorage.getItem(RUNTIME_CFG_KEY);
@@ -90,14 +93,20 @@ export async function testSupabaseHealth(): Promise<{ ok: boolean; status?: numb
     return { ok: false, error: 'الجهاز غير متصل بالإنترنت' };
   }
   try {
-    const res = await fetch(`${cfg.url}/rest/v1/plan_matrix?select=plan_id&limit=1`, {
-      headers: {
-        apikey: cfg.anonKey,
-        Authorization: `Bearer ${cfg.anonKey}`,
-      },
-    });
+    const headers: Record<string, string> = { apikey: cfg.anonKey };
+    if (!cfg.anonKey.startsWith('sb_publishable_')) {
+      headers.Authorization = `Bearer ${cfg.anonKey}`;
+    }
+    const res = await fetch(`${cfg.url}/rest/v1/plan_matrix?select=plan_id&limit=1`, { headers });
     if (res.ok) return { ok: true, status: res.status };
     const text = await res.text();
+    if (res.status === 404 && text.includes('PGRST205')) {
+      return {
+        ok: false,
+        status: res.status,
+        error: 'الخادم متصل، لكن يجب تنفيذ supabase/migrations/001_schema_rls_rpc.sql في SQL Editor أولاً.',
+      };
+    }
     return { ok: false, status: res.status, error: text || `HTTP ${res.status}` };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
