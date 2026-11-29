@@ -470,17 +470,15 @@ AS $$
   );
 $$;
 
+DROP FUNCTION IF EXISTS private.get_user_tenant_ids() CASCADE;
 CREATE OR REPLACE FUNCTION private.get_user_tenant_ids()
-RETURNS uuid[]
+RETURNS SETOF uuid
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT coalesce(
-    array_agg(sm.tenant_id),
-    ARRAY[]::uuid[]
-  )
+  SELECT sm.tenant_id
   FROM public.staff_members sm
   WHERE sm.auth_user_id = (SELECT auth.uid())
     AND sm.active = true;
@@ -538,48 +536,56 @@ ALTER TABLE public.feedbacks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 
 -- plan_matrix: authenticated read, super_admin write
+DROP POLICY IF EXISTS plan_matrix_select_auth ON public.plan_matrix;
 CREATE POLICY plan_matrix_select_auth ON public.plan_matrix
   FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS plan_matrix_admin_all ON public.plan_matrix;
 CREATE POLICY plan_matrix_admin_all ON public.plan_matrix
   FOR ALL TO authenticated
   USING ((SELECT private.is_super_admin()))
   WITH CHECK ((SELECT private.is_super_admin()));
 
 -- tenants: members read/update own tenant (cannot change plan/status unless super_admin)
+DROP POLICY IF EXISTS tenants_select_member ON public.tenants;
 CREATE POLICY tenants_select_member ON public.tenants
   FOR SELECT TO authenticated
-  USING (id = ANY((SELECT private.get_user_tenant_ids())) OR (SELECT private.is_super_admin()));
+  USING (id IN (SELECT private.get_user_tenant_ids()) OR (SELECT private.is_super_admin()));
 
+DROP POLICY IF EXISTS tenants_insert_admin ON public.tenants;
 CREATE POLICY tenants_insert_admin ON public.tenants
   FOR INSERT TO authenticated
   WITH CHECK ((SELECT private.is_super_admin()));
 
+DROP POLICY IF EXISTS tenants_update_owner_or_admin ON public.tenants;
 CREATE POLICY tenants_update_owner_or_admin ON public.tenants
   FOR UPDATE TO authenticated
   USING (
     (SELECT private.is_super_admin())
-    OR (id = ANY((SELECT private.get_user_tenant_ids())) AND (SELECT private.get_user_role_for_tenant(id)) = 'owner')
+    OR (id IN (SELECT private.get_user_tenant_ids()) AND (SELECT private.get_user_role_for_tenant(id)) = 'owner')
   )
   WITH CHECK (
     (SELECT private.is_super_admin())
-    OR (id = ANY((SELECT private.get_user_tenant_ids())) AND (SELECT private.get_user_role_for_tenant(id)) = 'owner')
+    OR (id IN (SELECT private.get_user_tenant_ids()) AND (SELECT private.get_user_role_for_tenant(id)) = 'owner')
   );
 
+DROP POLICY IF EXISTS tenants_delete_admin ON public.tenants;
 CREATE POLICY tenants_delete_admin ON public.tenants
   FOR DELETE TO authenticated
   USING ((SELECT private.is_super_admin()));
 
 -- staff_members: tenant isolated + strict anti-privilege escalation for managers
+DROP POLICY IF EXISTS staff_select_tenant ON public.staff_members;
 CREATE POLICY staff_select_tenant ON public.staff_members
   FOR SELECT TO authenticated
-  USING (tenant_id = ANY((SELECT private.get_user_tenant_ids())) OR (SELECT private.is_super_admin()));
+  USING (tenant_id IN (SELECT private.get_user_tenant_ids()) OR (SELECT private.is_super_admin()));
 
+DROP POLICY IF EXISTS staff_insert_rbac ON public.staff_members;
 CREATE POLICY staff_insert_rbac ON public.staff_members
   FOR INSERT TO authenticated
   WITH CHECK (
     (SELECT private.is_super_admin())
     OR (
-      tenant_id = ANY((SELECT private.get_user_tenant_ids()))
+      tenant_id IN (SELECT private.get_user_tenant_ids())
       AND (
         (SELECT private.get_user_role_for_tenant(tenant_id)) = 'owner'
         OR ((SELECT private.get_user_role_for_tenant(tenant_id)) = 'manager' AND role = 'cashier')
@@ -587,12 +593,13 @@ CREATE POLICY staff_insert_rbac ON public.staff_members
     )
   );
 
+DROP POLICY IF EXISTS staff_update_rbac ON public.staff_members;
 CREATE POLICY staff_update_rbac ON public.staff_members
   FOR UPDATE TO authenticated
   USING (
     (SELECT private.is_super_admin())
     OR (
-      tenant_id = ANY((SELECT private.get_user_tenant_ids()))
+      tenant_id IN (SELECT private.get_user_tenant_ids())
       AND (
         (SELECT private.get_user_role_for_tenant(tenant_id)) = 'owner'
         OR ((SELECT private.get_user_role_for_tenant(tenant_id)) = 'manager' AND role = 'cashier')
@@ -602,7 +609,7 @@ CREATE POLICY staff_update_rbac ON public.staff_members
   WITH CHECK (
     (SELECT private.is_super_admin())
     OR (
-      tenant_id = ANY((SELECT private.get_user_tenant_ids()))
+      tenant_id IN (SELECT private.get_user_tenant_ids())
       AND (
         (SELECT private.get_user_role_for_tenant(tenant_id)) = 'owner'
         OR ((SELECT private.get_user_role_for_tenant(tenant_id)) = 'manager' AND role = 'cashier')
@@ -610,12 +617,13 @@ CREATE POLICY staff_update_rbac ON public.staff_members
     )
   );
 
+DROP POLICY IF EXISTS staff_delete_rbac ON public.staff_members;
 CREATE POLICY staff_delete_rbac ON public.staff_members
   FOR DELETE TO authenticated
   USING (
     (SELECT private.is_super_admin())
     OR (
-      tenant_id = ANY((SELECT private.get_user_tenant_ids()))
+      tenant_id IN (SELECT private.get_user_tenant_ids())
       AND (
         (SELECT private.get_user_role_for_tenant(tenant_id)) = 'owner'
         OR ((SELECT private.get_user_role_for_tenant(tenant_id)) = 'manager' AND role = 'cashier')
@@ -635,51 +643,59 @@ DECLARE
   ];
 BEGIN
   FOREACH tbl IN ARRAY tenant_tables LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', tbl || '_select_tenant', tbl);
     EXECUTE format(
-      'CREATE POLICY %I ON public.%I FOR SELECT TO authenticated USING (tenant_id = ANY((SELECT private.get_user_tenant_ids())) OR (SELECT private.is_super_admin()))',
+      'CREATE POLICY %I ON public.%I FOR SELECT TO authenticated USING (tenant_id IN (SELECT private.get_user_tenant_ids()) OR (SELECT private.is_super_admin()))',
       tbl || '_select_tenant', tbl
     );
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', tbl || '_insert_tenant', tbl);
     EXECUTE format(
-      'CREATE POLICY %I ON public.%I FOR INSERT TO authenticated WITH CHECK (tenant_id = ANY((SELECT private.get_user_tenant_ids())) OR (SELECT private.is_super_admin()))',
+      'CREATE POLICY %I ON public.%I FOR INSERT TO authenticated WITH CHECK (tenant_id IN (SELECT private.get_user_tenant_ids()) OR (SELECT private.is_super_admin()))',
       tbl || '_insert_tenant', tbl
     );
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', tbl || '_update_tenant', tbl);
     EXECUTE format(
-      'CREATE POLICY %I ON public.%I FOR UPDATE TO authenticated USING (tenant_id = ANY((SELECT private.get_user_tenant_ids())) OR (SELECT private.is_super_admin())) WITH CHECK (tenant_id = ANY((SELECT private.get_user_tenant_ids())) OR (SELECT private.is_super_admin()))',
+      'CREATE POLICY %I ON public.%I FOR UPDATE TO authenticated USING (tenant_id IN (SELECT private.get_user_tenant_ids()) OR (SELECT private.is_super_admin())) WITH CHECK (tenant_id IN (SELECT private.get_user_tenant_ids()) OR (SELECT private.is_super_admin()))',
       tbl || '_update_tenant', tbl
     );
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', tbl || '_delete_tenant', tbl);
     EXECUTE format(
-      'CREATE POLICY %I ON public.%I FOR DELETE TO authenticated USING (tenant_id = ANY((SELECT private.get_user_tenant_ids())) OR (SELECT private.is_super_admin()))',
+      'CREATE POLICY %I ON public.%I FOR DELETE TO authenticated USING (tenant_id IN (SELECT private.get_user_tenant_ids()) OR (SELECT private.is_super_admin()))',
       tbl || '_delete_tenant', tbl
     );
   END LOOP;
 END $$;
 
 -- audit_logs: super_admin sees all; tenant owners/managers see their tenant logs
+DROP POLICY IF EXISTS audit_logs_select_scoped ON public.audit_logs;
 CREATE POLICY audit_logs_select_scoped ON public.audit_logs
   FOR SELECT TO authenticated
   USING (
     (SELECT private.is_super_admin())
     OR (
       tenant_id IS NOT NULL
-      AND tenant_id = ANY((SELECT private.get_user_tenant_ids()))
+      AND tenant_id IN (SELECT private.get_user_tenant_ids())
       AND (SELECT private.get_user_role_for_tenant(tenant_id)) IN ('owner', 'manager')
     )
   );
+DROP POLICY IF EXISTS audit_logs_insert_scoped ON public.audit_logs;
 CREATE POLICY audit_logs_insert_scoped ON public.audit_logs
   FOR INSERT TO authenticated
   WITH CHECK (
     (SELECT private.is_super_admin())
-    OR (tenant_id IS NOT NULL AND tenant_id = ANY((SELECT private.get_user_tenant_ids())))
+    OR (tenant_id IS NOT NULL AND tenant_id IN (SELECT private.get_user_tenant_ids()))
   );
 
 -- public_order_status: zero-PII status tracker readable by anon/authenticated for active pager tracking
+DROP POLICY IF EXISTS public_order_status_select_recent ON public.public_order_status;
 CREATE POLICY public_order_status_select_recent ON public.public_order_status
   FOR SELECT TO anon, authenticated
   USING (updated_at > now() - interval '24 hours');
+DROP POLICY IF EXISTS public_order_status_write_auth ON public.public_order_status;
 CREATE POLICY public_order_status_write_auth ON public.public_order_status
   FOR ALL TO authenticated
-  USING (tenant_id = ANY((SELECT private.get_user_tenant_ids())) OR (SELECT private.is_super_admin()))
-  WITH CHECK (tenant_id = ANY((SELECT private.get_user_tenant_ids())) OR (SELECT private.is_super_admin()));
+  USING (tenant_id IN (SELECT private.get_user_tenant_ids()) OR (SELECT private.is_super_admin()))
+  WITH CHECK (tenant_id IN (SELECT private.get_user_tenant_ids()) OR (SELECT private.is_super_admin()));
 
 -- ============================================================================
 -- 7. ATOMIC RPC FUNCTIONS & PUBLIC QR MENU GATEWAY
@@ -1032,7 +1048,7 @@ DECLARE
   v_redeemed_pts integer := greatest(0, coalesce((p_payload ->> 'loyalty_points_redeemed')::integer, 0));
   v_coupon_code text := nullif(trim(coalesce(p_payload ->> 'coupon_code', '')), '');
 BEGIN
-  IF NOT (v_tenant_id = ANY((SELECT private.get_user_tenant_ids())) OR (SELECT private.is_super_admin())) THEN
+  IF NOT (v_tenant_id IN (SELECT private.get_user_tenant_ids()) OR (SELECT private.is_super_admin())) THEN
     RAISE EXCEPTION 'UNAUTHORIZED_TENANT';
   END IF;
 
@@ -1181,7 +1197,7 @@ DECLARE
   v_add numeric(14, 3);
   v_new_stock numeric(14, 3);
 BEGIN
-  IF NOT (v_tenant_id = ANY((SELECT private.get_user_tenant_ids())) OR (SELECT private.is_super_admin())) THEN
+  IF NOT (v_tenant_id IN (SELECT private.get_user_tenant_ids()) OR (SELECT private.is_super_admin())) THEN
     RAISE EXCEPTION 'UNAUTHORIZED_TENANT';
   END IF;
 
@@ -1273,7 +1289,7 @@ AS $$
 DECLARE
   v_staff public.staff_members%ROWTYPE;
 BEGIN
-  IF NOT (p_tenant_id = ANY((SELECT private.get_user_tenant_ids())) OR (SELECT private.is_super_admin())) THEN
+  IF NOT (p_tenant_id IN (SELECT private.get_user_tenant_ids()) OR (SELECT private.is_super_admin())) THEN
     RETURN jsonb_build_object('verified', false);
   END IF;
 
@@ -1335,16 +1351,26 @@ GRANT EXECUTE ON FUNCTION public.verify_staff_pin(uuid, text, boolean) TO authen
 -- ============================================================================
 
 DO $$
+DECLARE
+  rt_tbl text;
+  rt_tables text[] := ARRAY[
+    'orders',
+    'qr_pending_orders',
+    'waiter_calls',
+    'kds_tickets',
+    'public_order_status'
+  ];
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE
-      public.qr_pending_orders,
-      public.waiter_calls,
-      public.kds_tickets,
-      public.public_order_status;
+    FOREACH rt_tbl IN ARRAY rt_tables LOOP
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = rt_tbl
+      ) THEN
+        EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', rt_tbl);
+      END IF;
+    END LOOP;
   END IF;
-EXCEPTION WHEN duplicate_object THEN
-  NULL;
 END $$;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -1358,46 +1384,65 @@ VALUES (
 ON CONFLICT (id) DO NOTHING;
 
 -- Storage policies: public read, tenant-scoped INSERT+SELECT+UPDATE+DELETE (folder = tenant_id)
-CREATE POLICY tenant_assets_public_read ON storage.objects
-  FOR SELECT TO anon, authenticated
-  USING (bucket_id = 'tenant-assets');
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'tenant_assets_public_read'
+  ) THEN
+    CREATE POLICY tenant_assets_public_read ON storage.objects
+      FOR SELECT TO anon, authenticated
+      USING (bucket_id = 'tenant-assets');
+  END IF;
 
-CREATE POLICY tenant_assets_insert_scoped ON storage.objects
-  FOR INSERT TO authenticated
-  WITH CHECK (
-    bucket_id = 'tenant-assets'
-    AND (
-      (SELECT private.is_super_admin())
-      OR ((storage.foldername(name))[1]::uuid = ANY((SELECT private.get_user_tenant_ids())))
-    )
-  );
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'tenant_assets_insert_scoped'
+  ) THEN
+    CREATE POLICY tenant_assets_insert_scoped ON storage.objects
+      FOR INSERT TO authenticated
+      WITH CHECK (
+        bucket_id = 'tenant-assets'
+        AND (
+          (SELECT private.is_super_admin())
+          OR ((storage.foldername(name))[1] IN (SELECT t::text FROM private.get_user_tenant_ids() AS t))
+        )
+      );
+  END IF;
 
-CREATE POLICY tenant_assets_update_scoped ON storage.objects
-  FOR UPDATE TO authenticated
-  USING (
-    bucket_id = 'tenant-assets'
-    AND (
-      (SELECT private.is_super_admin())
-      OR ((storage.foldername(name))[1]::uuid = ANY((SELECT private.get_user_tenant_ids())))
-    )
-  )
-  WITH CHECK (
-    bucket_id = 'tenant-assets'
-    AND (
-      (SELECT private.is_super_admin())
-      OR ((storage.foldername(name))[1]::uuid = ANY((SELECT private.get_user_tenant_ids())))
-    )
-  );
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'tenant_assets_update_scoped'
+  ) THEN
+    CREATE POLICY tenant_assets_update_scoped ON storage.objects
+      FOR UPDATE TO authenticated
+      USING (
+        bucket_id = 'tenant-assets'
+        AND (
+          (SELECT private.is_super_admin())
+          OR ((storage.foldername(name))[1] IN (SELECT t::text FROM private.get_user_tenant_ids() AS t))
+        )
+      )
+      WITH CHECK (
+        bucket_id = 'tenant-assets'
+        AND (
+          (SELECT private.is_super_admin())
+          OR ((storage.foldername(name))[1] IN (SELECT t::text FROM private.get_user_tenant_ids() AS t))
+        )
+      );
+  END IF;
 
-CREATE POLICY tenant_assets_delete_scoped ON storage.objects
-  FOR DELETE TO authenticated
-  USING (
-    bucket_id = 'tenant-assets'
-    AND (
-      (SELECT private.is_super_admin())
-      OR ((storage.foldername(name))[1]::uuid = ANY((SELECT private.get_user_tenant_ids())))
-    )
-  );
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'tenant_assets_delete_scoped'
+  ) THEN
+    CREATE POLICY tenant_assets_delete_scoped ON storage.objects
+      FOR DELETE TO authenticated
+      USING (
+        bucket_id = 'tenant-assets'
+        AND (
+          (SELECT private.is_super_admin())
+          OR ((storage.foldername(name))[1] IN (SELECT t::text FROM private.get_user_tenant_ids() AS t))
+        )
+      );
+  END IF;
+END $$;
 
 -- Seed default plan_matrix rows
 INSERT INTO public.plan_matrix (plan_id, monthly_price, max_staff, max_branches, max_products, features)
