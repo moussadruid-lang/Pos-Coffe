@@ -1,0 +1,395 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light dark;
+  --bg-main: #F6F7F4;
+  --bg-card: #FFFFFF;
+  --primary: #1E4D3B;
+  --primary-hover: #2A6F56;
+  --accent: #D97706;
+  --primary-rgb: 30 77 59;
+  --primary-light-rgb: 42 111 86;
+  --primary-soft-rgb: 235 243 239;
+  --primary-dark-rgb: 21 56 43;
+  --accent-rgb: 217 119 6;
+  --accent-light-rgb: 254 243 199;
+  --accent-dark-rgb: 180 83 9;
+  --text-main: #1F2937;
+  --border-soft: #E5E7EB;
+  --scrollbar-track: #EFECE6;
+  --scrollbar-thumb: #CBD5E1;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  accent-color: rgb(var(--primary-rgb));
+}
+
+body {
+  font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Native Modal Dialog Scroll Containment & Matte Backdrop */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  border: none;
+  padding: 0;
+  background: transparent;
+  max-width: calc(100vw - 1.5rem);
+  max-height: calc(100dvh - 2rem);
+}
+
+dialog::backdrop {
+  background: rgba(15, 23, 42, 0.56);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Visually Hidden Utility for Screen Readers */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* ==================== UNIFIED MATTE BUTTON DESIGN SYSTEM ==================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-weight: 800;
+  white-space: nowrap;
+  border-width: 1px;
+  border-style: solid;
+  border-color: transparent;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  cursor: pointer;
+  user-select: none;
+  line-height: 1.1;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.btn:disabled,
+.btn.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.btn:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid rgb(var(--primary-rgb));
+  outline-offset: 2px;
+}
+
+/* Unified Fixed Size Scale */
+.btn-sm {
+  height: 32px;
+  padding: 0 0.65rem;
+  font-size: 0.72rem;
+  border-radius: 0.625rem;
+}
+.btn-md {
+  height: 38px;
+  padding: 0 0.9rem;
+  font-size: 0.75rem;
+  border-radius: 0.75rem;
+}
+.btn-lg {
+  height: 46px;
+  padding: 0 1.25rem;
+  font-size: 0.875rem;
+  border-radius: 0.875rem;
+}
+.btn-icon {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 0.9rem;
+  border-radius: 0.75rem;
+  flex-shrink: 0;
+}
+.btn-icon-sm {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 0.8rem;
+  border-radius: 0.625rem;
+  flex-shrink: 0;
+}
+
+/* 5 Semantic Variants (+ Accent) */
+.btn-primary {
+  background-color: rgb(var(--primary-rgb));
+  color: #FFFFFF;
+  border-color: rgb(var(--primary-rgb));
+}
+.btn-primary:hover {
+  background-color: rgb(var(--primary-light-rgb));
+  border-color: rgb(var(--primary-light-rgb));
+}
+
+.btn-secondary {
+  background-color: #FFFFFF;
+  color: #1F2937;
+  border-color: #D1D5DB;
+}
+.btn-secondary:hover {
+  background-color: #F3F4F6;
+  border-color: #9CA3AF;
+  color: #111827;
+}
+
+.btn-soft {
+  background-color: rgb(var(--primary-soft-rgb));
+  color: rgb(var(--primary-rgb));
+  border-color: rgb(var(--primary-rgb) / 0.2);
+}
+.btn-soft:hover {
+  background-color: rgb(var(--primary-rgb));
+  color: #FFFFFF;
+  border-color: rgb(var(--primary-rgb));
+}
+
+.btn-danger {
+  background-color: #FFF1F2;
+  color: #BE123C;
+  border-color: #FECDD3;
+}
+.btn-danger:hover {
+  background-color: #E11D48;
+  color: #FFFFFF;
+  border-color: #E11D48;
+}
+
+.btn-danger-solid {
+  background-color: #E11D48;
+  color: #FFFFFF;
+  border-color: #E11D48;
+}
+.btn-danger-solid:hover {
+  background-color: #BE123C;
+  border-color: #BE123C;
+}
+
+.btn-ghost {
+  background-color: #F6F7F4;
+  color: #374151;
+  border-color: #E5E7EB;
+}
+.btn-ghost:hover {
+  background-color: #E5E7EB;
+  color: #111827;
+}
+
+.btn-accent {
+  background-color: rgb(var(--accent-rgb));
+  color: #FFFFFF;
+  border-color: rgb(var(--accent-rgb));
+}
+.btn-accent:hover {
+  background-color: rgb(var(--accent-dark-rgb));
+  border-color: rgb(var(--accent-dark-rgb));
+}
+
+/* Unified Segmented Control */
+.segmented-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.22rem;
+  background-color: #F1F3EE;
+  border: 1px solid #E5E7EB;
+  border-radius: 0.8rem;
+}
+.segmented-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  height: 32px;
+  padding: 0 0.7rem;
+  border-radius: 0.6rem;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #4B5563;
+  background-color: transparent;
+  border: 1px solid transparent;
+  transition: background-color 0.14s ease, color 0.14s ease;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.segmented-item:hover:not(.is-active) {
+  background-color: rgba(255, 255, 255, 0.85);
+  color: #1F2937;
+}
+.segmented-item.is-active {
+  background-color: rgb(var(--primary-rgb));
+  color: #FFFFFF;
+}
+
+.tbl-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+}
+
+/* ==================== CALM LOW-GLARE SLATE DARK MODE ==================== */
+html.dark-slate {
+  color-scheme: dark;
+  --bg-main: #0F172A;
+  --bg-card: #1E293B;
+  --text-main: #E2E8F0;
+  --border-soft: #334155;
+  --scrollbar-track: #0F172A;
+  --scrollbar-thumb: #475569;
+}
+
+html.dark-slate body {
+  background-color: #0F172A;
+  color: #E2E8F0;
+}
+
+html.dark-slate .bg-white {
+  background-color: #1E293B !important;
+}
+html.dark-slate .bg-stoneBg,
+html.dark-slate .bg-stoneBg\/60,
+html.dark-slate .bg-stoneBg\/80 {
+  background-color: #0F172A !important;
+}
+html.dark-slate .border-gray-100,
+html.dark-slate .border-gray-200,
+html.dark-slate .border-gray-300 {
+  border-color: #334155 !important;
+}
+html.dark-slate .text-gray-900,
+html.dark-slate .text-gray-800 {
+  color: #F1F5F9 !important;
+}
+html.dark-slate .text-gray-700,
+html.dark-slate .text-gray-600 {
+  color: #CBD5E1 !important;
+}
+html.dark-slate .text-gray-500,
+html.dark-slate .text-gray-400 {
+  color: #94A3B8 !important;
+}
+html.dark-slate input,
+html.dark-slate select,
+html.dark-slate textarea {
+  background-color: #0F172A !important;
+  color: #F1F5F9 !important;
+  border-color: #475569 !important;
+}
+html.dark-slate .btn-secondary {
+  background-color: #1E293B !important;
+  color: #E2E8F0 !important;
+  border-color: #475569 !important;
+}
+html.dark-slate .btn-secondary:hover {
+  background-color: #334155 !important;
+}
+html.dark-slate .btn-ghost {
+  background-color: #0F172A !important;
+  color: #CBD5E1 !important;
+  border-color: #334155 !important;
+}
+html.dark-slate .btn-ghost:hover {
+  background-color: #334155 !important;
+}
+html.dark-slate .btn-soft {
+  background-color: rgba(42, 111, 86, 0.24) !important;
+  color: #6EE7B7 !important;
+  border-color: rgba(110, 231, 183, 0.28) !important;
+}
+html.dark-slate .btn-danger {
+  background-color: rgba(225, 29, 72, 0.16) !important;
+  color: #FDA4AF !important;
+  border-color: rgba(244, 63, 94, 0.35) !important;
+}
+html.dark-slate .segmented-group {
+  background-color: #0F172A !important;
+  border-color: #334155 !important;
+}
+html.dark-slate .segmented-item {
+  color: #94A3B8 !important;
+}
+html.dark-slate .segmented-item.is-active {
+  background-color: rgb(var(--primary-rgb)) !important;
+  color: #FFFFFF !important;
+}
+
+/* ==================== THERMAL & A4 PRINT ISOLATION ==================== */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area-active,
+  .print-area-active * {
+    visibility: visible !important;
+  }
+  .print-area-active {
+    position: fixed;
+    inset: 0;
+    margin: 0 auto;
+    background: #FFFFFF !important;
+    color: #111827 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .print-thermal-80 {
+    width: 80mm;
+    max-width: 100%;
+    padding: 10px;
+  }
+  .print-thermal-58 {
+    width: 58mm;
+    max-width: 100%;
+    padding: 8px;
+  }
+  .print-a4 {
+    width: 100%;
+    max-width: 190mm;
+    padding: 16px;
+  }
+}
